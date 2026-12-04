@@ -12,8 +12,8 @@ M.KINDS = { "this", "ui", "embed", "headless", "job", "orphan", "stale", "zombie
 --- Average CPU (percent of one core over its whole life) below which a process counts as idle.
 M.IDLE_AVG_PCT = 1
 
---- Row colour tokens per kind: `ok`, `warn`, `danger` and `dim` are the core's meaning tokens.
-M.HL = { this = "ok", orphan = "warn", stale = "danger", zombie = "dim", embed = "dim", job = "dim" }
+--- Row colour tokens per kind: `ok`, `warn`, `danger` and `desc` (the muted text token, readable in every theme; `dim` is not) are the core's meaning tokens.
+M.HL = { this = "ok", orphan = "warn", stale = "danger", zombie = "desc", embed = "desc", job = "desc" }
 
 local function has_flag(args, flag)
   return (" " .. args .. " "):find(" " .. flag .. " ", 1, true) ~= nil

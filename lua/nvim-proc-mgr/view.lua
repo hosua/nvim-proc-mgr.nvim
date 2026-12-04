@@ -133,7 +133,7 @@ function M.rows(state, rows, o)
         kind = kind,
         command = cmd:lower(),
       },
-      hl = lingering and "warn" or (info and kind_mod.HL[info.kind]) or (n.pid == nil and "dim" or nil),
+      hl = lingering and "warn" or (info and kind_mod.HL[info.kind]) or (n.pid == nil and "desc" or nil),
       kind = kind ~= "" and kind or nil,
     }
   end

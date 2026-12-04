@@ -158,8 +158,7 @@ local function mark_by(ctx)
     {
       id = "filter",
       label = "matching the filter",
-      hint = query ~= "" and (count("filter", by_filter) .. " · /" .. ctx.query) or "type / first, then m",
-      disabled = query == "",
+      hint = query ~= "" and (count("filter", by_filter) .. " · /" .. ctx.query) or "press / first, then m",
     },
   }
   local function add(how, arg)
@@ -199,6 +198,9 @@ local function mark_by(ctx)
           }
         end)
       elseif row.id == "filter" then
+        if query == "" then
+          return notify.say("No filter yet: press / and type, then m", "info")
+        end
         add("filter", by_filter)
       else
         add(row.id)
