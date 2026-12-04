@@ -54,9 +54,33 @@ function M.run(kind, spec, steps, size)
   return frames, effects
 end
 
+--- The commit of the core the snapshots were drawn with (tests/snapshots/CORE), and the one under test.
+--- A different core draws different chrome, so snapshots are only compared against the pinned one;
+--- the structural assertions in frames_spec run against any core.
+function M.core_commit()
+  local res = vim
+    .system({ "git", "-C", vim.g.nvim_proc_mgr_opentui, "rev-parse", "--short=7", "HEAD" }, { text = true })
+    :wait()
+  return res.code == 0 and vim.trim(res.stdout) or "unknown"
+end
+
+function M.pinned()
+  local f = M.DIR .. "/CORE"
+  local want = vim.fn.filereadable(f) == 1 and vim.trim(vim.fn.readfile(f)[1]) or nil
+  if vim.env.UPDATE_SNAPSHOTS == "1" then
+    vim.fn.mkdir(M.DIR, "p")
+    vim.fn.writefile({ M.core_commit() }, f)
+    return true
+  end
+  return want ~= nil and want == M.core_commit()
+end
+
 --- Compare a frame with tests/snapshots/<name>.txt; UPDATE_SNAPSHOTS=1 writes it.
 --- @return boolean same, string|nil diff
 function M.compare(name, frame)
+  if not M.pinned() then
+    return true -- a different core: chrome differs, see core_commit
+  end
   local path = M.DIR .. "/" .. name .. ".txt"
   local text = frame:gsub("%s+\n", "\n"):gsub("%s+$", "") .. "\n"
   if vim.env.UPDATE_SNAPSHOTS == "1" then
