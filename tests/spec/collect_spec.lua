@@ -2,24 +2,8 @@ local collect = require "nvim-proc-mgr.procs.collect"
 local fx = require "fixture_proc_root"
 local tree = require "nvim-proc-mgr.procs.tree"
 
---- Run the collector over a fixture /proc and wait for its callback.
 local function sample(procs, extra)
-  local dir = tmpdir()
-  local root, ps = fx.build(dir, procs)
-  local got, err
-  collect.run(
-    vim.tbl_extend("force", { proc_root = root, ps_argv = { "cat", ps }, memory = "pss" }, extra or {}),
-    function(s, e)
-      got, err = s, e
-    end
-  )
-  ok(
-    vim.wait(5000, function()
-      return got ~= nil or err ~= nil
-    end, 10),
-    "collector timed out"
-  )
-  return got, err
+  return fx.collect(procs, extra)
 end
 
 describe("collect over a fixture /proc", function()
