@@ -1,0 +1,16 @@
+╭──────────────────────────────────── Send SIGKILL? ─────────────────────────────────────╮
+│                                                                                        │
+│      400  nvim --embed t.sh  /tmp  68M                                                 │
+│      500  nvim --headless x.lua  /tmp/gone/proj (deleted)  49M                         │
+│                                                                                        │
+│  2 processes, about 117M freed                                                         │
+│  ! 400: 2 modified buffers will be lost                                                │
+│  SIGKILL: unsaved buffers in these nvims are lost                                      │
+│                                                                                        │
+│  y  send SIGKILL                                                                       │
+│  n  keep                                                                               │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+│                                                                                        │
+╰─────────────── y send SIGKILL  n keep  j/k move  ⏎ select  esc/q cancel ───────────────╯
