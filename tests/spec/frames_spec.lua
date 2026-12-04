@@ -86,7 +86,7 @@ describe("frames", function()
       title = "Send SIGKILL?",
       danger = true,
       lines = view.kill_lines(plan, "kill_tree", {
-        home = "/home/u",
+        home = "/srv/u",
         info = state.info,
         peeks = { [400] = { modified = 2, uis = 0 } },
       }),

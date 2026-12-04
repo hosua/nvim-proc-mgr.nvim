@@ -31,8 +31,8 @@ end)
 
 describe("view.display_path", function()
   it("shortens $HOME and cuts at the front", function()
-    eq("~/dev/x", view.display_path("/home/u/dev/x", "/home/u", 40))
-    eq("…submodules/opentui.nvim", view.display_path("/home/u/dev/hosua/nvim/submodules/opentui.nvim", "/home/u", 24))
+    eq("~/dev/x", view.display_path("/srv/u/dev/x", "/srv/u", 40))
+    eq("…submodules/opentui.nvim", view.display_path("/srv/u/dev/hosua/nvim/submodules/opentui.nvim", "/srv/u", 24))
   end)
   it("keeps (deleted) whole", function()
     local p = view.display_path("/tmp/tmp.t9gt7veAnE/proj (deleted)", nil, 24)
@@ -43,7 +43,7 @@ end)
 
 describe("view.rows", function()
   local s = state_of()
-  local rows = view.rows(s, model.visible(s, "all"), { home = "/home/u", now_ms = 0 })
+  local rows = view.rows(s, model.visible(s, "all"), { home = "/srv/u", now_ms = 0 })
   local by = {}
   for _, r in ipairs(rows) do
     by[r.id] = r
@@ -112,7 +112,7 @@ describe("view.kill_lines", function()
   local s = state_of()
   it("names the processes, the memory and the consequence", function()
     local plan = model.plan(s, "term", "400")
-    local lines = view.kill_lines(plan, "term", { home = "/home/u", info = s.info })
+    local lines = view.kill_lines(plan, "term", { home = "/srv/u", info = s.info })
     ok(lines[1]:find("400", 1, true) and lines[1]:find("nvim --embed t.sh", 1, true), lines[1])
     ok(table.concat(lines, "\n"):find("1 process, about 68M freed", 1, true))
     ok(table.concat(lines, "\n"):find("exits cleanly", 1, true))

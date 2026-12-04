@@ -121,7 +121,7 @@ function M.window(name, columns)
   end
   local rows = {}
   for _, v in ipairs(require("nvim-proc-mgr.config").VIEWS) do
-    rows[v] = view.rows(state, model.visible(state, v), { home = "/home/u", now_ms = 0 })
+    rows[v] = view.rows(state, model.visible(state, v), { home = "/srv/u", now_ms = 0 })
   end
   local spec = ui.build_spec { rows = rows, columns = columns or 200 }
   spec.title = view.title(model.counts(state), false)
