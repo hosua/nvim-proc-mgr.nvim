@@ -65,12 +65,38 @@ function M.scenarios()
     { pid = 300, ppid = 100, rss = 3000, tty = 34817, args = "nvim", cwd = "/tmp" },
     { pid = 301, ppid = 300, rss = 90000, args = "nvim --embed", cwd = "/tmp", pss = 40000 },
     -- orphan: --embed server whose parent is init, no terminal
-    { pid = 400, ppid = 1, rss = 70000, args = "nvim --embed t.sh", cwd = "/tmp", elapsed = 90000 },
+    { pid = 400, ppid = 1, rss = 70000, args = "nvim --embed t.sh", cwd = "/tmp", elapsed = 3600 },
     -- deleted cwd: readlink says "(deleted)"
     { pid = 500, ppid = 100, rss = 50000, args = "nvim --headless x.lua", cwd = "/tmp/gone/proj (deleted)" },
     -- zombie: no smaps, no cwd
     { pid = 600, ppid = 100, rss = 0, state = "Z", args = "[nvim] <defunct>" },
   }
+end
+
+--- Run the collector over a fixture /proc and wait for its callback. Needs a tmpdir() from the harness.
+--- @return table|nil sample, string|nil err
+function M.collect(procs, extra)
+  local root, ps = M.build(tmpdir(), procs or M.scenarios())
+  local got, err
+  require("nvim-proc-mgr.procs.collect").run(
+    vim.tbl_extend("force", { proc_root = root, ps_argv = { "cat", ps }, memory = "pss" }, extra or {}),
+    function(s, e)
+      got, err = s, e
+    end
+  )
+  assert(
+    vim.wait(5000, function()
+      return got ~= nil or err ~= nil
+    end, 10),
+    "collector timed out"
+  )
+  return got, err
+end
+
+--- The forest of a fixture, built the way the window builds it.
+function M.forest(procs, tree_opts, extra)
+  local s = assert(M.collect(procs, extra))
+  return require("nvim-proc-mgr.procs.tree").build(s, vim.tbl_extend("force", { memory = "pss" }, tree_opts or {})), s
 end
 
 return M
