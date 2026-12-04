@@ -493,6 +493,9 @@ function M.close()
 end
 
 --- For tests.
+M._actions = ACTIONS
+
+--- For tests.
 function M._window()
   return W
 end
