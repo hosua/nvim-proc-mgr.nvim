@@ -11,6 +11,57 @@ local root = vim.fn.fnamemodify(this, ":p:h:h")
 vim.opt.runtimepath:prepend(root)
 package.path = root .. "/tests/?.lua;" .. package.path
 
+-- plenary.nvim and popup.nvim (the core's fallback renderer): an explicit *_DIR, the dev checkout,
+-- the lazy.nvim install, then a git-ignored clone under .tests/ (CI).
+local function dep(env, name, dev, url)
+  local candidates = {
+    vim.env[env] or "",
+    dev or "",
+    vim.fn.stdpath "data" .. "/lazy/" .. name,
+    vim.fn.expand "~/.local/share/nvim/lazy/" .. name,
+    root .. "/.tests/" .. name,
+  }
+  for _, p in ipairs(candidates) do
+    if p and p ~= "" and vim.uv.fs_stat(p) then
+      vim.opt.runtimepath:append(p)
+      return
+    end
+  end
+  local dest = root .. "/.tests/" .. name
+  local res = vim.system({ "git", "clone", "--depth=1", url, dest }):wait()
+  if res.code ~= 0 then
+    io.stderr:write(("FATAL: %s not found; set %s or clone %s\n"):format(name, env, url))
+    os.exit(2)
+  end
+  vim.opt.runtimepath:append(dest)
+end
+dep("PLENARY_DIR", "plenary.nvim", nil, "https://github.com/nvim-lua/plenary.nvim")
+dep(
+  "POPUP_DIR",
+  "popup.nvim",
+  vim.fn.expand "~/dev/hosua/nvim/submodules/popup.nvim",
+  "https://github.com/hosua/popup.nvim"
+)
+
+-- opentui.nvim (the OpenTUI core, a private repo): OPENTUI_DIR, then the dev checkout, then the
+-- lazy.nvim install. Not cloned: specs that need it skip when it is missing. Its `tests/` dir
+-- is on package.path after ours, for the shared fake host (tests/fake_host.lua).
+vim.g.nvim_proc_mgr_opentui = false
+for _, p in ipairs {
+  vim.env.OPENTUI_DIR or "",
+  vim.fn.expand "~/dev/hosua/opentui.nvim",
+  vim.fn.expand "~/dev/hosua/nvim/submodules/opentui.nvim",
+  vim.fn.stdpath "data" .. "/lazy/opentui.nvim",
+  vim.fn.expand "~/.local/share/nvim/lazy/opentui.nvim",
+} do
+  if p ~= "" and vim.uv.fs_stat(p .. "/lua/opentui/ui.lua") then
+    vim.opt.runtimepath:append(p)
+    package.path = package.path .. ";" .. p .. "/tests/?.lua"
+    vim.g.nvim_proc_mgr_opentui = p
+    break
+  end
+end
+
 local src = debug.getinfo(require("nvim-proc-mgr").setup, "S").source:gsub("^@", "")
 if vim.fn.fnamemodify(src, ":p"):sub(1, #root) ~= root then
   io.stderr:write(("FATAL: testing %s, not this checkout (%s)\n"):format(src, root))

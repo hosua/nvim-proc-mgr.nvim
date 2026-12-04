@@ -1,14 +1,38 @@
---- :NvimProcMgr <sub> [args] dispatcher and its completion.
+--- :NvimProcMgr [all|project|orphans|marked] and its subcommands, with completion.
+local config = require "nvim-proc-mgr.config"
+
 local M = {}
 
 --- @type table<string, fun(args: string[], bang: boolean)>
 M.subcommands = {}
 
+local function open_view(view)
+  return function()
+    require("nvim-proc-mgr").open(view)
+  end
+end
+
+for _, v in ipairs(config.VIEWS) do
+  M.subcommands[v] = open_view(v)
+end
+
+M.subcommands["kill-orphans"] = function()
+  require("nvim-proc-mgr").kill_orphans()
+end
+
+M.subcommands.close = function()
+  require("nvim-proc-mgr.ui").close()
+end
+
+--- No argument opens the All view.
 --- @param fargs string[]
 --- @param bang boolean
 function M.dispatch(fargs, bang)
   local sub = fargs[1]
-  local fn = sub and M.subcommands[sub]
+  if not sub then
+    return open_view "all"()
+  end
+  local fn = M.subcommands[sub]
   if not fn then
     local names = vim.tbl_keys(M.subcommands)
     table.sort(names)
