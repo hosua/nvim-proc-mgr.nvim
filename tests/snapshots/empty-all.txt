@@ -1,0 +1,24 @@
+╭──────────────────────────────────────────────────── nvim processes · 0 procs · 0.0K ─────────────────────────────────────────────────────╮
+│ 1 All  2 This project  3 Orphans and stale  4 Marked                                                                                     │
+│──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│
+│      PID  Tree  PSS  Thr  CPU%  Age  Kind  Command                        │ Preview                                                      │
+│  No nvim processes found                                                  │  Nothing selected                                            │
+│                                                                           │                                                              │
+│                                                                           │                                                              │
+│                                                                           │                                                              │
+│                                                                           │                                                              │
+│                                                                           │                                                              │
+│                                                                           │                                                              │
+│                                                                           │                                                              │
+│                                                                           │                                                              │
+│                                                                           │                                                              │
+│                                                                           │                                                              │
+│                                                                           │                                                              │
+│                                                                           │                                                              │
+│                                                                           │                                                              │
+│                                                                           │                                                              │
+│                                                                           │                                                              │
+│                                                                           │                                                              │
+│                                                                           │                                                              │
+│                                                                           │                                                              │
+╰──── j/k move  ⏎ select  / search  s sort  ␣ mark  a all  u clear  m mark by  x term  X kill tree  o attach  ? keys  1-4 tab  q close ────╯
