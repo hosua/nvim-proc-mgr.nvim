@@ -357,7 +357,7 @@ local function dispatch(action, ctx)
 end
 
 --- The `ui.tabs` spec. Pure given the config, so a test can draw it headless.
---- @param opts { active: string|nil, rows: table<string, table[]|"loading">|nil }|nil
+--- @param opts { active: string|nil, rows: table<string, table[]|"loading">|nil, columns: integer|nil }|nil
 function M.build_spec(opts)
   opts = opts or {}
   local cfg = config.get()
@@ -373,7 +373,11 @@ function M.build_spec(opts)
         search = true,
         empty = EMPTY[v],
         keys = keys,
-        preview = { position = cfg.preview.position, size = cfg.preview.size, on_preview = on_preview },
+        preview = {
+          position = config.pane_position(cfg.preview.position, opts.columns or vim.o.columns),
+          size = cfg.preview.size,
+          on_preview = on_preview,
+        },
         on_select = function(row, ctx)
           if row then
             dispatch("fold_toggle", ctx)

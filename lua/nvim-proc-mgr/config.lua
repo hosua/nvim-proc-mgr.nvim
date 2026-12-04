@@ -19,14 +19,26 @@ M.defaults = {
   gui = { "neovide", "nvim-qt", "nvui", "goneovim", "fvim", "vv", "nvim-gtk" },
   -- How long the read-only RPC peek of the preview may take before it is given up.
   peek_timeout_ms = 1500,
-  -- The preview pane: "right" or "bottom", and the fraction of the window it takes.
-  preview = { position = "right", size = 0.45 },
+  -- The preview pane: "right", "bottom" or "auto" (right when the editor is at least 120 columns
+  -- wide, else bottom, so the table keeps its Kind and Command columns), and the fraction it takes.
+  preview = { position = "auto", size = 0.45 },
   -- true installs <leader>sP for :NvimProcMgr. Off by default; the plugin sets no global key unasked.
   keymaps = false,
 }
 
 local VIEWS = { all = true, project = true, orphans = true, marked = true }
 M.VIEWS = { "all", "project", "orphans", "marked" }
+
+--- Where the pane goes for an editor `columns` wide.
+--- @param position "right"|"bottom"|"auto"
+--- @param columns integer
+--- @return "right"|"bottom"
+function M.pane_position(position, columns)
+  if position == "auto" then
+    return columns >= 120 and "right" or "bottom"
+  end
+  return position
+end
 
 local resolved
 
@@ -70,8 +82,8 @@ local function validate(cfg)
     cfg.gui = bad("gui", "a list of process names", cfg.gui, vim.deepcopy(d.gui))
   end
   local pv = cfg.preview
-  if type(pv) ~= "table" or (pv.position ~= "right" and pv.position ~= "bottom") then
-    cfg.preview = bad("preview.position", '"right" or "bottom"', pv and pv.position, vim.deepcopy(d.preview))
+  if type(pv) ~= "table" or not vim.tbl_contains({ "right", "bottom", "auto" }, pv.position) then
+    cfg.preview = bad("preview.position", '"right", "bottom" or "auto"', pv and pv.position, vim.deepcopy(d.preview))
   elseif type(pv.size) ~= "number" or pv.size < 0.2 or pv.size > 0.7 then
     pv.size = bad("preview.size", "a fraction from 0.2 to 0.7", pv.size, d.preview.size)
   end
