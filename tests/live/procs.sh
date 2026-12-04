@@ -91,17 +91,25 @@ smoke_keys 1; sleep 1
 
 echo "== find ours, mark, ask, keep"
 smoke_keys /
-smoke_type "$MARK-a"
+smoke_type "$A"
 smoke_keys Enter
 sleep 1
-on_screen "$A"
+# the search is fuzzy: step to the next match until the preview shows exactly our pid
+for _ in $(seq 25); do
+  smoke_screen | grep -qE "pid +$A  \(parent" && break
+  smoke_keys n
+  sleep 0.8
+done
+smoke_screen | grep -qE "pid +$A  \(parent" || fail "could not put the cursor on $A"
 smoke_keys Space
 sleep 1
 on_screen '1 marked'
 smoke_keys x
 sleep 3
 on_screen 'Send SIGTERM\?'
-on_screen "$A"
+confirm_names() { smoke_screen | grep -qE " $1  nvim --headless"; }
+confirm_names "$A" || { smoke_keys n; fail "the confirm does not name $A (search jumped to another row?)"; }
+echo "  ok    the confirm names $A"
 on_screen '1 process, about'
 smoke_keys Enter          # Enter answers the default, which is No
 sleep 1.5
@@ -112,7 +120,7 @@ echo "== term, then only the marked one is gone"
 smoke_keys x
 sleep 3
 on_screen 'Send SIGTERM\?'
-on_screen "$A"
+confirm_names "$A" || { smoke_keys n; fail "the second confirm does not name $A"; }
 smoke_screen | grep -qE '1 process, about' || fail "the confirm names more than one process"
 smoke_keys y
 sleep 1
