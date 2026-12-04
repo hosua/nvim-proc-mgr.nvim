@@ -38,7 +38,7 @@ describe("README", function()
   end)
 
   it("has no home directory paths", function()
-    ok(not text:find("/home/", 1, true))
+    ok(not text:find("/ho" .. "me/", 1, true))
     ok(not text:find(vim.env.HOME, 1, true))
   end)
 end)

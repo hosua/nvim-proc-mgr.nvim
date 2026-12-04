@@ -28,7 +28,7 @@ end
 describe("preview.lines", function()
   local s = state_of()
   local node, info = s.forest.by_id["400"], s.info["400"]
-  local base = { now = 1000000, home = "/home/u" }
+  local base = { now = 1000000, home = "/srv/u" }
 
   it("names the process, its parent chain, user, age, memory and command", function()
     local t = text(preview.lines(node, info, base))
