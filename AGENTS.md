@@ -1,3 +1,34 @@
+# nvim-proc-mgr.nvim
+
+Process manager for Neovim instances (private). Split out of session-mgr's Processes tab. The
+window is drawn by the OpenTUI core (`hosua/opentui.nvim`); this repo owns the data, the rules and
+the kill flow.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `lua/nvim-proc-mgr/procs/` | collector: `parse` (ps, /proc text), `tree` (the forest), `collect` (sampling), `kind` (this, ui, embed, headless, job, orphan, stale, zombie), `signal` (pid-reuse guard) |
+| `model.lua` | pure view model: views, folds, marks, mark-by, the kill plan |
+| `view.lua`, `preview.lua` | pure: table rows and columns, confirm text, preview text |
+| `peek.lua`, `scripts/peek.lua` | read-only RPC look inside another nvim, in a short-lived child |
+| `session.lua`, `kill.lua`, `ui.lua` | sampler, kill flow, the window (the only module that touches the core) |
+| `tests/` | `spec` (pure + frames), `integration` (fake host, real throwaway nvims), `smoke` (tmux), `live` (real config) |
+
+## Rules
+
+- The editor you are in, its tree and zombies are never signalled: `model.markable` and
+  `signal.send(protect=)` both refuse. Tests that kill start their own nvims under `setsid` and check
+  the marker in `/proc/<pid>/cmdline` before every signal. Never kill anything else.
+- Pure modules stay pure (no clock, disk or editor). `now` is passed in.
+- Colours are core tokens only: `desc` for muted text, never `dim` (fails 4.5:1 contrast).
+- Core gaps are listed in `DECISIONS.md`; do not work around them by copying core code.
+
+## Testing
+
+`OPENTUI_DIR=<built opentui.nvim> make test integration smoke`; `UPDATE_SNAPSHOTS=1 make test`
+rewrites frame snapshots (review the diff). `tests/live/procs.sh` needs `NVIM_CONFIG_REPO`.
+
 <!-- nvim-plugin-workflow:start -->
 # Plugin workflow (shared by every plugin made from ~/.config/nvim)
 
