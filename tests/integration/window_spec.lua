@@ -175,6 +175,19 @@ describe("window over a fixture", function()
     ok(w.s.state.closed["300"])
   end)
 
+  it("? opens a closable list of every key", function()
+    local before = rec.launched
+    rig.event(rec, id, { action = "help", row = "400", tab = "all" })
+    wait_for(function()
+      return rec.launched > before
+    end)
+    rig.hello(rec)
+    local spec = rig.mounted(rec)
+    eq("list", spec.kind or "list")
+    ok(#spec.sections[1].rows >= #ui.keys(), "a row per key")
+    eq("close", spec.esc)
+  end)
+
   it("P pauses and says so in the title", function()
     rig.event(rec, id, { action = "pause", row = "400", tab = "all" })
     ok(rig.op(rec, "title"):find("paused", 1, true))

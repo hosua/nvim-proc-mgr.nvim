@@ -100,33 +100,14 @@ end
 function M.lines(node, info, o)
   local proc = node.proc
   local lines = {}
-  lines[#lines + 1] = ("%d  %s  [%s]"):format(node.pid, proc.comm, info.kind)
-  lines[#lines + 1] = ""
-  lines[#lines + 1] = "pid       " .. node.pid .. "  (parent " .. (proc.ppid or "?") .. ")"
-  lines[#lines + 1] = "parents   " .. chain(node)
-  lines[#lines + 1] = "user      " .. (proc.user or "?")
-  lines[#lines + 1] = ("started   %s  (running %s)"):format(
-    os.date("%Y-%m-%d %H:%M", o.now - (proc.elapsed or 0)),
-    view.age(proc.elapsed)
-  )
-  lines[#lines + 1] = ("cpu       %s%%  (%s total)"):format(
-    node.cpu and ("%.1f"):format(node.cpu) or "…",
-    cpu_time(proc.cputime)
-  )
-  lines[#lines + 1] = ("memory    %s tree%s · %s %s · %s rss"):format(
-    parse.size(node.tree),
-    node.descendants > 0 and (" (%d below)"):format(node.descendants) or "",
-    parse.size(node.own) .. (node.approx and "*" or ""),
-    node.approx and "rss" or "pss",
-    parse.size(proc.rss)
-  )
-  lines[#lines + 1] = "threads   " .. proc.threads
-  lines[#lines + 1] = "cwd       "
-    .. (view.display_path(node.cwd, o.home, 200) ~= "" and view.display_path(node.cwd, o.home, 200) or "unknown")
-  if info.deleted then
-    lines[#lines + 1] = "          ! the directory is gone"
+  lines[#lines + 1] = ("pid       %d  (parent %s)"):format(node.pid, proc.ppid or "?")
+  lines[#lines + 1] = ("%s  [%s]"):format(proc.comm, info.kind)
+  -- What matters before a kill comes first, so a short pane still shows it: the kill hint, then
+  -- what is inside, then the details.
+  if o.hint then
+    lines[#lines + 1] = ""
+    vim.list_extend(lines, o.hint)
   end
-  lines[#lines + 1] = "command   " .. proc.args
   lines[#lines + 1] = ""
   if o.loading then
     lines[#lines + 1] = "Inside  (looking…)"
@@ -148,10 +129,31 @@ function M.lines(node, info, o)
       end
     end
   end
-  if o.hint then
-    lines[#lines + 1] = ""
-    vim.list_extend(lines, o.hint)
+  lines[#lines + 1] = ""
+  lines[#lines + 1] = "parents   " .. chain(node)
+  lines[#lines + 1] = "user      " .. (proc.user or "?")
+  lines[#lines + 1] = ("started   %s  (running %s)"):format(
+    os.date("%Y-%m-%d %H:%M", o.now - (proc.elapsed or 0)),
+    view.age(proc.elapsed)
+  )
+  lines[#lines + 1] = ("cpu       %s%%  (%s total)"):format(
+    node.cpu and ("%.1f"):format(node.cpu) or "…",
+    cpu_time(proc.cputime)
+  )
+  lines[#lines + 1] = ("memory    %s tree%s · %s %s · %s rss"):format(
+    parse.size(node.tree),
+    node.descendants > 0 and (" (%d below)"):format(node.descendants) or "",
+    parse.size(node.own) .. (node.approx and "*" or ""),
+    node.approx and "rss" or "pss",
+    parse.size(proc.rss)
+  )
+  lines[#lines + 1] = "threads   " .. proc.threads
+  local cwd = view.display_path(node.cwd, o.home, 200)
+  lines[#lines + 1] = "cwd       " .. (cwd ~= "" and cwd or "unknown")
+  if info.deleted then
+    lines[#lines + 1] = "          ! the directory is gone"
   end
+  lines[#lines + 1] = "command   " .. proc.args
   return lines
 end
 

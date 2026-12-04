@@ -23,6 +23,22 @@ M.ID = "nvim-proc-mgr"
 --- @field anchor string|nil where a `V` range started
 local W
 
+local HELP = {
+  mark = "mark the row and move down",
+  range = "start a range; V again marks every row between",
+  all = "mark every row of this view (the whole view, not only a search's matches)",
+  clear = "clear the marks",
+  markby = "mark by orphans, stale, deleted cwd, older than, this project, the search",
+  term = "SIGTERM to the marks, else the row (asks first)",
+  kill_tree = "SIGKILL to the whole tree (asks first)",
+  attach = "attach: a new tab on the process's RPC socket",
+  cwd = "open its working directory in a new tab",
+  yank_pid = "yank the pid",
+  yank_cmd = "yank the command line",
+  pause = "pause the refresh",
+  refresh = "refresh now",
+}
+
 local EMPTY = {
   all = "No nvim processes found",
   project = "No nvim works in this project",
@@ -44,14 +60,34 @@ function M.keys()
     { key = "x", desc = "term", action = "term", danger = true, confirm = false, priority = 1 },
     { key = "X", desc = "kill tree", action = "kill_tree", danger = true, confirm = false, priority = 1 },
     { key = "o", desc = "attach", action = "attach", priority = 3 },
-    { key = "h", desc = "fold", action = "fold_close", priority = 5 },
-    { key = "l", desc = "unfold", action = "fold_open", priority = 5 },
-    { key = "c", desc = "cwd", action = "cwd", priority = 5 },
-    { key = "y", desc = "yank pid", action = "yank_pid", priority = 5 },
-    { key = "Y", desc = "yank cmd", action = "yank_cmd", priority = 5 },
-    { key = "P", desc = "pause", action = "pause", priority = 4 },
+    { key = "c", desc = "cwd", action = "cwd", priority = 4 },
+    { key = "y", desc = "pid", action = "yank_pid", priority = 4 },
+    { key = "Y", desc = "cmd", action = "yank_cmd", priority = 4 },
+    { key = "P", desc = "pause", action = "pause", priority = 3 },
     { key = "r", desc = "refresh", action = "refresh", priority = 4 },
+    { key = "?", desc = "keys", action = "help", priority = 2 },
   }
+end
+
+--- Every key of the window as { key, what }: the legend drops entries when the window is narrow,
+--- so this is where all of them are. Includes the keys the core owns.
+--- @return { [1]: string, [2]: string }[]
+function M.help_rows()
+  local rows = {
+    { "j/k gg G C-d C-u", "move" },
+    { "⏎", "fold or unfold the process tree under the row" },
+    { "/ n N", "search (jumps to a match; a, m and x do not follow it)" },
+    { "s", "sort: each column up, then down, then tree order" },
+    { "p", "show or hide the preview pane; C-f / C-b scroll it" },
+    { "1-4 [ ]", "views" },
+  }
+  for _, k in ipairs(M.keys()) do
+    if k.action ~= "help" then
+      rows[#rows + 1] = { k.key == "<Space>" and "␣" or k.key, HELP[k.action] or k.desc }
+    end
+  end
+  rows[#rows + 1] = { "q", "close" }
+  return rows
 end
 
 local function open_files(pid)
@@ -261,6 +297,19 @@ end
 
 ACTIONS.markby = mark_by
 
+function ACTIONS.help()
+  local rows = {}
+  for i, r in ipairs(M.help_rows()) do
+    rows[i] = { id = tostring(i), lhs = r[1], label = r[2] }
+  end
+  require("opentui.ui").list {
+    id = M.ID .. ".keys",
+    title = "nvim processes: keys",
+    esc = "close",
+    sections = { { id = "keys", title = "Every key", rows = rows } },
+  }
+end
+
 function ACTIONS.term(ctx)
   kill.run(W.s, "term", ctx.row and ctx.row.id, function(on)
     W.hold = on
@@ -282,7 +331,6 @@ local function fold(how)
     set_state(state, focus)
   end
 end
-ACTIONS.fold_close, ACTIONS.fold_open = fold "close", fold "open"
 
 function ACTIONS.pause()
   W.s.paused = not W.s.paused

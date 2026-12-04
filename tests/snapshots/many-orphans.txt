@@ -21,4 +21,4 @@
 │                                                                           │                                                              │
 │                                                                           │                                                              │
 │                                                                           │                                                              │
-╰── j/k move  ⏎ select  / search  s sort  ␣ mark  a all  u clear  m mark by  x term  X kill tree  o attach  p preview  1-4 tab  q close ───╯
+╰──── j/k move  ⏎ select  / search  s sort  ␣ mark  a all  u clear  m mark by  x term  X kill tree  o attach  ? keys  1-4 tab  q close ────╯

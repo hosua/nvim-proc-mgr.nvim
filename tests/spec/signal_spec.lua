@@ -39,13 +39,21 @@ describe("procs.signal.send", function()
     eq({ 400 }, res.gone)
   end)
   it("reports another failure by its name", function()
-    local res = signal.send({ { pid = 400 } }, "sigterm", {
+    local res = signal.send({ { pid = 400, start = 1400 } }, "sigterm", {
       proc_root = root,
       kill = function()
         return nil, "denied", "EPERM"
       end,
     })
     eq({ { pid = 400, err = "EPERM" } }, res.failed)
+  end)
+  it("refuses a target with no sampled start time instead of skipping the guard", function()
+    calls = {}
+    local res = signal.send({ { pid = 400 } }, "sigkill", { proc_root = root, kill = kill })
+    eq({}, calls)
+    eq({}, res.sent)
+    eq(400, res.failed[1].pid)
+    ok(res.failed[1].err:find("no start time", 1, true), res.failed[1].err)
   end)
   it("never signals a protected pid, even with a matching start time", function()
     calls = {}

@@ -40,7 +40,14 @@ is_ours() { [ -r "/proc/$1/cmdline" ] && tr '\0' ' ' <"/proc/$1/cmdline" | grep 
 alive() { kill -0 "$1" 2>/dev/null; }
 cleanup() { while read -r p; do is_ours "$p" && kill -KILL "$p" 2>/dev/null || true; done <"$PIDS"; }
 fail() { echo "  FAIL $*"; smoke_screen | sed 's/^/        |/'; cleanup; live_teardown; exit 1; }
-trap cleanup EXIT
+# smoke_start installs `trap smoke_stop EXIT`, which would replace this trap and leave the throwaway
+# nvims running after a failure: wrap it so both run, ours first.
+eval "$(declare -f smoke_start | sed '1s/^smoke_start/_smoke_start_orig/')"
+smoke_start() {
+  _smoke_start_orig "$@"
+  trap 'cleanup; smoke_stop' EXIT
+}
+trap 'cleanup' EXIT
 on_screen() { smoke_screen | grep -qE -- "$1" || fail "expected on screen: $1"; echo "  ok    on screen: $1"; }
 off_screen() { if smoke_screen | grep -qE -- "$1"; then fail "unexpected on screen: $1"; fi; echo "  ok    not on screen: $1"; }
 
