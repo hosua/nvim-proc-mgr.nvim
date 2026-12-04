@@ -11,7 +11,7 @@ local function ps_line(p)
     p.threads or 1,
     p.cputime or 0,
     p.elapsed or 100,
-    p.user or "tester",
+    p.user or (vim.uv.os_get_passwd() or {}).username or "tester",
     p.comm or "nvim",
     p.args
   )

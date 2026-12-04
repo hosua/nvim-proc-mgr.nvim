@@ -40,8 +40,25 @@ local M = {}
 
 M.ORPHANS_ID = "orphans"
 
+--- The user names (and the numeric uid, which ps prints for a user with no name) that count as
+--- ours. Default: the user running this editor.
+--- @param user string|nil
+--- @return table<string, boolean>
+function M.owners(user)
+  local set = {}
+  if user then
+    set[user] = true
+    return set
+  end
+  local pw = vim.uv.os_get_passwd() or {}
+  for _, k in ipairs { pw.username, pw.uid and tostring(pw.uid) } do
+    set[k] = true
+  end
+  return set
+end
+
 --- @param sample NvimProcMgrSample
---- @param opts { own_pid: integer|nil, mason: string|nil, orphans: boolean|nil, memory: "pss"|"rss"|nil, prev: NvimProcMgrSample|nil }
+--- @param opts { user: string|nil, own_pid: integer|nil, mason: string|nil, orphans: boolean|nil, memory: "pss"|"rss"|nil, prev: NvimProcMgrSample|nil }
 --- @return { roots: NvimProcMgrProcNode[], by_id: table<string, NvimProcMgrProcNode>, total: integer, count: integer, memory: "pss"|"rss" }
 function M.build(sample, opts)
   opts = opts or {}
@@ -49,8 +66,14 @@ function M.build(sample, opts)
   for _, r in ipairs(sample.records) do
     by_pid[r.pid] = r
   end
+  -- Only the user's own processes become rows; other users' stay in by_pid so a parent can still
+  -- be named, but nothing of theirs can be listed, marked or signalled.
+  local mine = M.owners(opts.user)
+  local function is_mine(r)
+    return mine[r.user] == true
+  end
   for _, r in ipairs(sample.records) do
-    if by_pid[r.ppid] and r.ppid ~= r.pid then
+    if is_mine(r) and by_pid[r.ppid] and r.ppid ~= r.pid then
       kids[r.ppid] = kids[r.ppid] or {}
       table.insert(kids[r.ppid], r)
     end
@@ -72,6 +95,9 @@ function M.build(sample, opts)
   end
 
   local function make(r, parent)
+    if by_id[tostring(r.pid)] then
+      return by_id[tostring(r.pid)] -- one row per process, whatever the shape of the tree
+    end
     local pss = use_pss and sample.pss[r.pid] or nil
     any_pss = any_pss or pss ~= nil
     local node = {
@@ -100,10 +126,23 @@ function M.build(sample, opts)
     return node
   end
 
+  -- A root is an nvim with no nvim anywhere above it. An editor started from a shell inside
+  -- another editor is a descendant of that one, and must not be a second root.
+  local function nvim_above(r)
+    local seen = { [r.pid] = true }
+    local up = by_pid[r.ppid]
+    while up and not seen[up.pid] do
+      if up.comm == "nvim" then
+        return true
+      end
+      seen[up.pid] = true
+      up = by_pid[up.ppid]
+    end
+    return false
+  end
   local roots = {}
   for _, r in ipairs(sample.records) do
-    local parent = by_pid[r.ppid]
-    if r.comm == "nvim" and not (parent and parent.comm == "nvim") then
+    if is_mine(r) and r.comm == "nvim" and not nvim_above(r) then
       table.insert(roots, make(r, nil))
     end
   end
@@ -121,7 +160,7 @@ function M.build(sample, opts)
       return false
     end
     local function is_lsp(r)
-      return r and r.args:find(opts.mason, 1, true) ~= nil
+      return r and is_mine(r) and r.args:find(opts.mason, 1, true) ~= nil
     end
     local group = {
       id = M.ORPHANS_ID,
@@ -134,7 +173,7 @@ function M.build(sample, opts)
     }
     for _, r in ipairs(sample.records) do
       -- Topmost orphan only: its children come along through make().
-      if is_lsp(r) and not is_lsp(by_pid[r.ppid]) and not under_nvim(r) then
+      if is_lsp(r) and not is_lsp(by_pid[r.ppid]) and not under_nvim(r) and not by_id[tostring(r.pid)] then
         local node = make(r, group)
         table.insert(group.children, node)
       end

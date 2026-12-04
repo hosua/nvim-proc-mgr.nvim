@@ -1,6 +1,7 @@
 --- Send a signal to a list of processes, each checked first against the
 --- start time we sampled, so a pid the kernel has since handed to some other
---- process is skipped instead of killed. A protected pid (the editor we are
+--- process is skipped instead of killed. A target with no sampled start time is refused, not
+--- signalled unchecked. A protected pid (the editor we are
 --- typing in and everything that would take it down) is refused here too, so
 --- a bug in a caller cannot reach it.
 local parse = require "nvim-proc-mgr.procs.parse"
@@ -32,7 +33,12 @@ function M.send(targets, sig, opts)
       table.insert(res.failed, { pid = t.pid, err = "this editor, or a process it depends on: not signalled" })
     elseif not now then
       table.insert(res.gone, t.pid)
-    elseif t.start and now ~= t.start then
+    elseif not t.start then
+      table.insert(res.failed, {
+        pid = t.pid,
+        err = "no start time was sampled for it, so it cannot be told from a later process with this pid",
+      })
+    elseif now ~= t.start then
       table.insert(res.failed, { pid = t.pid, err = "pid now belongs to another process, skipped" })
     else
       local ok, err, name = kill(t.pid, sig)

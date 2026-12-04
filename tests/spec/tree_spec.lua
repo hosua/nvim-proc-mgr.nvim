@@ -68,3 +68,35 @@ describe("procs.tree.subtree_pids", function()
     eq({ 210, 221, 220, 201, 200 }, tree.subtree_pids(F.forest().by_id["200"]))
   end)
 end)
+
+describe("procs.tree.build: shapes and owners", function()
+  local fx = require "fixture_proc_root"
+  it("an nvim started under a shell under an nvim is a child, never also a root", function()
+    local f = fx.forest {
+      { pid = 1, ppid = 0, rss = 1, comm = "systemd", args = "/sbin/init" },
+      { pid = 100, ppid = 1, rss = 5, tty = 1, args = "nvim", cwd = "/tmp" },
+      { pid = 101, ppid = 100, rss = 5, comm = "bash", args = "bash", cwd = "/tmp" },
+      { pid = 102, ppid = 101, rss = 5, tty = 2, args = "nvim b.txt", cwd = "/tmp" },
+    }
+    eq(
+      { "100" },
+      vim.tbl_map(function(n)
+        return n.id
+      end, f.roots)
+    )
+    eq("101", f.by_id["102"].parent.id)
+    eq(2, f.by_id["100"].descendants)
+    eq(f.count, 3)
+  end)
+  it("another user's processes are not rows, their nvim neither, and an orphaned LSP of theirs neither", function()
+    local me = (vim.uv.os_get_passwd() or {}).username
+    local f = fx.forest({
+      { pid = 1, ppid = 0, rss = 1, comm = "systemd", args = "/sbin/init", user = "root" },
+      { pid = 100, ppid = 1, rss = 5, args = "nvim --headless a", cwd = "/tmp", user = me },
+      { pid = 200, ppid = 1, rss = 5, args = "nvim --headless b", cwd = "/tmp", user = "someoneelse" },
+      { pid = 201, ppid = 200, rss = 5, comm = "x", args = "/m/mason/bin/ls", user = "someoneelse" },
+      { pid = 300, ppid = 1, rss = 5, comm = "x", args = "/m/mason/bin/ls", user = "someoneelse" },
+    }, { mason = "/m/mason" })
+    eq({ "100" }, vim.tbl_keys(f.by_id))
+  end)
+end)

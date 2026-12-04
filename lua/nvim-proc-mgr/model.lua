@@ -11,7 +11,9 @@ local M = {}
 --- @field info table<string, NvimProcMgrKindInfo> kind facts by node id
 --- @field error string|nil why there is no forest (no /proc, ps failed)
 --- @field closed table<string, boolean> folded nodes; everything else is open
---- @field marks table<string, boolean>
+--- @field marks table<string, boolean> marked pids; each is only good for the process that was marked
+--- @field mark_start table<string, integer> pid -> start time of the process that was marked
+--- @field term_start table<string, integer> pid -> start time of the process SIGTERM was sent to
 --- @field project string|nil working directory "This project" is about
 --- @field termed table<string, number> pid -> time (ms) SIGTERM was sent
 --- @field paused boolean
@@ -23,7 +25,9 @@ function M.new(opts)
     info = {},
     closed = {},
     marks = {},
+    mark_start = {},
     termed = {},
+    term_start = {},
     paused = false,
     project = opts and opts.project or nil,
   }
@@ -32,23 +36,29 @@ end
 local function copy(state)
   local s = vim.tbl_extend("force", {}, state)
   s.closed, s.marks, s.termed = vim.deepcopy(state.closed), vim.deepcopy(state.marks), vim.deepcopy(state.termed)
+  s.mark_start, s.term_start = vim.deepcopy(state.mark_start), vim.deepcopy(state.term_start)
   return s
 end
 
---- A new sample: marks and SIGTERM stamps of processes that are gone are dropped, so the next
---- batch never grows by a pid nobody sees.
+--- A new sample: marks and SIGTERM stamps of processes that are gone are dropped, and so are those
+--- of a pid that now belongs to another process (its start time differs), so a mark never carries
+--- over to whatever the kernel hands the pid to next.
 --- @return NvimProcMgrState
 function M.set_sample(state, forest, info, err)
   local s = copy(state)
   s.forest, s.info, s.error = forest or nil, info or {}, err
+  local function same(id, start)
+    local n = forest and forest.by_id[id]
+    return n ~= nil and n.start ~= nil and n.start == start
+  end
   for id in pairs(s.marks) do
-    if not (forest and forest.by_id[id]) then
-      s.marks[id] = nil
+    if not same(id, s.mark_start[id]) then
+      s.marks[id], s.mark_start[id] = nil, nil
     end
   end
   for id in pairs(s.termed) do
-    if not (forest and forest.by_id[id]) then
-      s.termed[id] = nil
+    if not same(id, s.term_start[id]) then
+      s.termed[id], s.term_start[id] = nil, nil
     end
   end
   return s
@@ -68,7 +78,19 @@ function M.markable(state, id)
   if info.kind == "zombie" then
     return false, "a zombie is already dead; only its parent can remove it"
   end
+  if node.start == nil then
+    return false, "its start time could not be read, so it cannot be told apart from a later process with the same pid"
+  end
   return true
+end
+
+local function put_mark(s, state, id)
+  s.marks[id] = true
+  s.mark_start[id] = state.forest.by_id[id].start
+end
+
+local function drop_mark(s, id)
+  s.marks[id], s.mark_start[id] = nil, nil
 end
 
 local function path_of(cwd)
@@ -208,7 +230,11 @@ function M.toggle_mark(state, id)
     return state, false, why
   end
   local s = copy(state)
-  s.marks[id] = not s.marks[id] or nil
+  if s.marks[id] then
+    drop_mark(s, id)
+  else
+    put_mark(s, state, id)
+  end
   return s, true
 end
 
@@ -230,7 +256,7 @@ function M.mark_range(state, view, from_id, to_id)
   local s, n = copy(state), 0
   for i = math.min(a, b), math.max(a, b) do
     if M.markable(state, order[i]) then
-      s.marks[order[i]] = true
+      put_mark(s, state, order[i])
       n = n + 1
     end
   end
@@ -242,7 +268,7 @@ function M.mark_all(state, view)
   local s, n = copy(state), 0
   for _, r in ipairs(M.visible(state, view)) do
     if M.markable(state, r.node.id) then
-      s.marks[r.node.id] = true
+      put_mark(s, state, r.node.id)
       n = n + 1
     end
   end
@@ -251,7 +277,7 @@ end
 
 function M.clear_marks(state)
   local s = copy(state)
-  s.marks = {}
+  s.marks, s.mark_start = {}, {}
   return s
 end
 
@@ -283,7 +309,7 @@ function M.mark_by(state, how, arg)
       end
     end
     if hit and M.markable(state, id) and not s.marks[id] then
-      s.marks[id] = true
+      put_mark(s, state, id)
       n = n + 1
     end
   end
@@ -377,14 +403,18 @@ end
 --- @param grace_ms number
 function M.lingering(state, id, now_ms, grace_ms)
   local at = state.termed[id]
-  return at ~= nil and now_ms - at >= grace_ms and state.forest ~= nil and state.forest.by_id[id] ~= nil
+  local n = state.forest and state.forest.by_id[id]
+  return at ~= nil and now_ms - at >= grace_ms and n ~= nil and n.start ~= nil and n.start == state.term_start[id]
 end
 
 --- @return NvimProcMgrState
 function M.stamp_term(state, pids, now_ms)
   local s = copy(state)
   for _, pid in ipairs(pids) do
-    s.termed[tostring(pid)] = now_ms
+    local n = state.forest and state.forest.by_id[tostring(pid)]
+    if n and n.start then
+      s.termed[tostring(pid)], s.term_start[tostring(pid)] = now_ms, n.start
+    end
   end
   return s
 end

@@ -32,6 +32,37 @@ that stays readable. `S` (reverse) is not built: the core cycles direction itsel
   idle time is not recorded by the kernel.
 - `job` (not an nvim) and `zombie` are kinds the spec did not list; both are needed to draw the tree.
 
+## Search and `a`
+
+The core's `/` jumps to a match (fuzzy); it does not filter. `a` marks the whole view whatever is
+searched, and `?` says so. Making `a` follow a search would mean marking rows the user may have
+scrolled past and cannot see; "Mark by… matching the filter" is the deliberate way to act on a
+search. `m` → "matching the filter" uses the query text, not the cursor.
+
+## Identity of a process: pid and start time
+
+Marks and SIGTERM stamps are keyed by pid but remember the start time they were made for
+(`mark_start`, `term_start`); the next sample drops any whose start time differs, so a mark never
+carries to a process that inherits the pid. A process whose start time could not be read cannot be
+marked or planned, and `signal.send` refuses a target without a sampled start time (it used to
+skip the check). Rows stay keyed by pid: the core needs a stable string id per row.
+
+## Own processes only
+
+`tree.build` lists only processes of the user running the editor (passwd name or uid, as `ps`
+prints it). Other users' records stay in the sample so a parent can be named, but are never rows.
+
+## One row per process
+
+A root is an nvim with no nvim anywhere above it, not only no nvim parent: an editor started from
+a shell inside another editor is that editor's descendant.
+
+## Keys and the legend
+
+`h`/`l` are gone (`⏎` folds). The core's legend drops entries by priority when narrow, so `?` opens
+a notice with every key, the core's `C-f`/`C-b` (preview scroll) included; the core does not list
+those itself.
+
 ## Preview pane position
 
 `auto`: right at 120 columns or more, below otherwise. The host decides whether a pane fits, but

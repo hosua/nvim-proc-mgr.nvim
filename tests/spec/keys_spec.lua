@@ -37,6 +37,22 @@ describe("window keys", function()
     end
   end)
 
+  it("? lists every key, the core's included", function()
+    local rows = ui.help_rows()
+    local text = vim.inspect(rows)
+    for _, k in ipairs(keys) do
+      if k.action ~= "help" then
+        ok(text:find(k.action == "mark" and "␣" or k.key, 1, true), "help lacks " .. k.key)
+      end
+    end
+    for _, core in ipairs { "C-f / C-b", "gg", "/ n N", "1-4", '"q"' } do
+      ok(text:find(core, 1, true), "help lacks " .. core)
+    end
+    for _, r in ipairs(rows) do
+      ok(r[1] ~= "" and r[2] ~= "", vim.inspect(r))
+    end
+  end)
+
   it("every action has a handler", function()
     for _, k in ipairs(keys) do
       eq("function", type(ui._actions[k.action]), k.action)

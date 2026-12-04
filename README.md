@@ -75,24 +75,25 @@ The title says how many processes there are, their memory, and what is marked.
 
 ### Keys
 
-The legend at the bottom of the window lists what fits; this is all of it.
+The legend at the bottom of the window lists what fits and drops the rest by priority; `?` and this table list all of it.
 
 | Key | Does |
 |---|---|
 | `j` `k` `gg` `G` `<C-d>` `<C-u>` | move |
-| `⏎` / `h` / `l` | fold the process tree / close / open |
+| `⏎` | fold or unfold the process tree under the row |
 | `␣` | mark the row and move down |
 | `V` | start a range, then `V` again marks every row between |
-| `a` / `u` | mark everything in the view / clear the marks |
+| `a` / `u` | mark everything in the view (the whole view, even with a search active) / clear the marks |
 | `m` | Mark by…: orphans, stale, deleted cwd, older than…, this project, matching the filter |
 | `x` | SIGTERM, to the marks or the row under the cursor |
 | `X` | SIGKILL to the whole tree (children first) |
 | `o` | attach: a new tab running `nvim --server <socket> --remote-ui` (needs an RPC socket) |
 | `c` | open the process's working directory in a new tab |
 | `y` / `Y` | yank the pid / the command line |
+| `?` | every key, including the ones the legend had no room for |
 | `s` | sort: cycles every column ascending and descending, then back to tree order |
-| `/` `n` `N` | search by pid, kind, command or directory |
-| `p` | show or hide the preview pane; `<C-f>` `<C-b>` scroll it |
+| `/` `n` `N` | search by pid, kind, command or directory; it jumps to a match (the core does not filter) |
+| `p` | show or hide the preview pane; `C-f` `C-b` scroll it (the core's keys: its legend does not list them, `?` does) |
 | `P` | pause the refresh, so rows stop moving while you select |
 | `r` | refresh now |
 | `1`-`4`, `[` `]` | views |
@@ -100,7 +101,7 @@ The legend at the bottom of the window lists what fits; this is all of it.
 
 ### The preview
 
-For the row under the cursor, without touching the process: pid and parents, user, start and
+For the row under the cursor, without touching the process. First what a kill would do and what is inside it (so a short pane still shows them), then pid and parents, user, start and
 running time, CPU, memory (tree, PSS, RSS), threads, working directory (a deleted one is flagged)
 and command line. If its RPC socket can be found (`--listen`, or
 `$XDG_RUNTIME_DIR/nvim.<user>/*/nvim.<pid>.*`) it adds a read-only peek: mode, current buffer
