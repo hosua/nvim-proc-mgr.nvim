@@ -33,13 +33,17 @@ describe("window keys", function()
     end
     local core_keys = require "opentui.keys"
     for _, k in ipairs(keys) do
-      eq(false, core_keys.is_reserved_in(k.key, {
-        kind = "table",
-        preview = true,
-        tabbed = true,
-        multi = ui.feat "on_marks",
-        free = ui.feat "free_keys" and { "p", "g" } or nil,
-      }), k.key)
+      eq(
+        false,
+        core_keys.is_reserved_in(k.key, {
+          kind = "table",
+          preview = true,
+          tabbed = true,
+          multi = ui.feat "on_marks",
+          free = ui.feat "free_keys" and { "p", "g" } or nil,
+        }),
+        k.key
+      )
     end
   end)
 

@@ -54,7 +54,6 @@ local function flat(rows)
 end
 
 describe("window over a fixture", function()
-
   sent = {}
   local rec = rig.rig()
   require("nvim-proc-mgr").setup { refresh_ms = 0, term_grace_ms = 100 }
@@ -108,7 +107,7 @@ describe("window over a fixture", function()
   end)
 
   it("␣ marks a row, moves down, and the Marked view and title follow", function()
-    press_mark("400")
+    press_mark "400"
     eq(
       { "400" },
       vim.tbl_map(function(r)
