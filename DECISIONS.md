@@ -2,35 +2,18 @@
 
 Newest last. Each entry: what, why, what would change it.
 
-## Marks are ours, not the core's
+## The core does the table work; the plugin keeps the safety
 
-The core's `multi` marks report nothing until an action fires, and the Marked view and the title
-need them live. So the plugin marks with its own `␣` key and sends rows back with a `●` in the
-first cell. Revisit when the core has an `on_marks` hook.
-
-## Folding is ours; sorting is the core's, from tree order
-
-`ui.table` has no tree. `⏎`, `h` and `l` fold in `model.lua` and the rows are re-sent. The
-default order is the tree (biggest tree first among siblings). `s` is the core's: it cycles every
-column ascending and descending and then returns to no sort, which is the tree order again. In a
-flat sort a child can sit away from its parent; rows are indented, not drawn with guide glyphs, so
-that stays readable. `S` (reverse) is not built: the core cycles direction itself.
-
-## Keys that differ from the spec, and why
-
-- `P` pauses, not `p`: the core owns `p` for the preview pane.
-- `c` opens the working directory, not `g`: the core owns `g` (gg).
-- Views are tabs, so `1`-`4` work and `[` `]` too.
-
-## Kinds and staleness
-
-- `this` covers the TUI client and its `--embed` server (our pid and the nvim directly above it).
-  The whole tree of the instance is protected from selection, not only those two.
-- Idle staleness applies only to `headless` and `embed` processes with no UI attached: a TUI nvim
-  left in tmux for days is not junk. A deleted working directory is stale for any kind but `job`.
-- "Idle" = 0% CPU in the last sample (or none yet) and under 1% CPU over its whole life; the real
-  idle time is not recorded by the kernel.
-- `job` (not an nvim) and `zombie` are kinds the spec did not list; both are needed to draw the tree.
+With `ui.features` (`table_tree`, `table_cell_hl`, `on_marks`, `marks_read`, `free_keys`) the
+core folds the process tree (rows nest as `children`; a parent is sent `expanded` once, so a fold
+the user made survives the next sample), colours the kind cell (`cell_hl`), reverses the sort
+(`S`), keeps the marks (`multi`, `␣`) and hands over `p` and `g`. Each is feature-detected; a core
+without one gets the old Lua path (own fold on `⏎`, own `␣`, `P` pause, `c` cwd).
+Marks stay safe: `on_marks` is a request. `model.set_marks` keeps only markable rows (never the
+editor we are in), remembers the start time per mark and the next patch sends the list back, so a
+refused mark never stays on screen. The Marked view is flat and built from our marks.
+`p` pauses and `g` opens the cwd as the spec says; the preview pane is always on (`C-f` `C-b`
+scroll). Without `free_keys` the keys are `P` and `c` and `p` toggles the pane.
 
 ## Search and `a`
 
