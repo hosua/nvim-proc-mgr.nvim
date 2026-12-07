@@ -5,7 +5,7 @@
 #
 #   startup is silent, <leader>sP maps to :NvimProcMgr only, :SessionMgr procs still works
 #   -> every kind row (orphan, stale, job, zombie child, stopped "term ✗") is drawn
-#   -> P pauses (new process does not appear), P resumes
+#   -> p pauses (new process does not appear), p resumes
 #   -> `a` after a filter, V range, preview warns about modified buffers
 #   -> x/X confirm names exactly the marked pids; n keeps; y ends only them (tree: job first)
 #   -> o attaches to a listening one and the process survives the tab closing
@@ -162,15 +162,15 @@ smoke_keys Escape
 has() { # <pid>: whether the window's current sample holds it
   rx "luaeval('(function() local w=require(\"nvim-proc-mgr.ui\")._window() return w.s.state.forest.by_id[\"$1\"] and 1 or 0 end)()')"
 }
-echo "== P pauses, nothing moves; P resumes"
-smoke_keys P; sleep 1
+echo "== p pauses, nothing moves; p resumes"
+smoke_keys p; sleep 1
 on_screen 'paused'
 setsid -f bash -c "echo \$\$ > $PF/E; exec $(nv E)" </dev/null >/dev/null 2>&1
 E=$(spawn_wait E)
 sleep 5
 [ "$(has "$E")" = 0 ] || fail "paused: a process started 5 s ago ($E) is in the sample"
 echo "  ok    paused: $E (started 5 s ago) is not in the sample"
-smoke_keys P; sleep 4
+smoke_keys p; sleep 4
 off_screen 'paused'
 [ "$(has "$E")" = 1 ] || fail "after resume $E is not in the sample"
 echo "  ok    resumed: $E is in the sample"
@@ -294,10 +294,8 @@ for v in 1 2 3 4; do
   smoke_screen | grep -E '^[│ ]*╰' | grep -qiE '<(CR|Enter|Esc|Space|Tab|S-Tab|BS|Up|Down|Left|Right)>' && fail "angle-bracket key in the legend of view $v"
   legend=$(smoke_screen | grep -E '^[│ ]*╰' | head -1)
   echo "  view $v: $legend"
-  echo "$legend" | grep -qE 'P pause' || fail "view $v: legend lacks 'P pause'"
-  echo "$legend" | grep -qE '(^|[^A-Za-z])p pause' && fail "view $v: legend says 'p pause' (the core owns p)"
-  echo "$legend" | grep -qE 'c cwd' || echo "  note  view $v: legend has no 'c cwd' (may be cut by width)"
-  echo "$legend" | grep -qE '(^|[^A-Za-z])g cwd' && fail "view $v: legend says 'g cwd' (the core owns g)"
+  echo "$legend" | grep -qE 'p pause' || fail "view $v: legend lacks 'p pause'"
+  echo "$legend" | grep -qE 'g cwd' || echo "  note  view $v: legend has no 'g cwd' (may be cut by width)"
   echo "$legend" | grep -qE '1-4 tab' || fail "view $v: no '1-4 tab'"
 done
 smoke_keys 1; sleep 1

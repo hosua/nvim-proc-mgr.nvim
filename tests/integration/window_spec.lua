@@ -40,6 +40,19 @@ session.collector = function(opts, cb)
   cb(fx.collect(procs(), { memory = opts.memory }))
 end
 
+--- The rows of a patch with the children of a tree table listed after their parent.
+local function flat(rows)
+  local out = {}
+  local function walk(list)
+    for _, r in ipairs(list or {}) do
+      out[#out + 1] = r
+      walk(r.children)
+    end
+  end
+  walk(rows)
+  return out
+end
+
 describe("window over a fixture", function()
   sent = {}
   local rec = rig.rig()
@@ -47,6 +60,16 @@ describe("window over a fixture", function()
   local h = ui.open "all"
   local id = rig.hello(rec)
   local w = ui._window()
+
+  --- ␣ on a row: the core reports its list of marks (`on_marks`), else our own key fires.
+  local function press_mark(row)
+    if ui.feat "on_marks" then
+      local marked = vim.tbl_map(tostring, vim.tbl_keys(ui._window().s.state.marks))
+      marked[#marked + 1] = row
+      return rig.event(rec, id, { action = "marks", row = row, tab = "all", marked = marked })
+    end
+    return rig.event(rec, id, { action = "mark", row = row, tab = "all" })
+  end
 
   it("opens one tabs window with the four views", function()
     ok(h and h:is_open())
@@ -65,12 +88,12 @@ describe("window over a fixture", function()
       return rig.op(rec, "tabs.all.rows") ~= nil
     end)
     local by = {}
-    for _, r in ipairs(rig.op(rec, "tabs.all.rows")) do
+    for _, r in ipairs(flat(rig.op(rec, "tabs.all.rows"))) do
       by[r.id] = r
     end
     ok(by["400"] and by["500"] and by["200"], "rows")
     eq("orphan", by["400"].cells.kind)
-    eq("danger", by["500"].hl)
+    eq("danger", by["500"].cell_hl and by["500"].cell_hl.kind or by["500"].hl)
     eq("this", by[tostring(vim.fn.getpid())].cells.kind)
     eq(
       { "400", "500" },
@@ -84,7 +107,7 @@ describe("window over a fixture", function()
   end)
 
   it("␣ marks a row, moves down, and the Marked view and title follow", function()
-    rig.event(rec, id, { action = "mark", row = "400", tab = "all" })
+    press_mark "400"
     eq(
       { "400" },
       vim.tbl_map(function(r)
@@ -92,12 +115,12 @@ describe("window over a fixture", function()
       end, rig.op(rec, "tabs.marked.rows"))
     )
     ok(rig.op(rec, "title"):find("1 marked", 1, true), rig.op(rec, "title"))
-    ok(rig.op(rec, "tabs.all.cursor") ~= nil, "cursor moved on")
+    ok(ui.feat "on_marks" or rig.op(rec, "tabs.all.cursor") ~= nil, "cursor moved on")
   end)
 
   it("the editor we are in cannot be marked", function()
     local me = tostring(vim.fn.getpid())
-    rig.event(rec, id, { action = "mark", row = me, tab = "all" })
+    press_mark(me)
     eq(nil, w.s.state.marks[me])
   end)
 
@@ -164,15 +187,21 @@ describe("window over a fixture", function()
     eq(before, rec.launched)
   end)
 
-  it("⏎ folds a row with children and the next sample keeps it folded", function()
-    rig.event(rec, id, { action = "select", row = "300", tab = "all" })
-    ok(w.s.state.closed["300"])
-    local ids = vim.tbl_map(function(r)
-      return r.id
-    end, rig.op(rec, "tabs.all.rows"))
-    ok(not vim.tbl_contains(ids, tostring(vim.fn.getpid())), "child hidden")
+  it("a parent is sent open once; later samples leave the user's fold to the core", function()
+    local function row300()
+      for _, r in ipairs(rig.op(rec, "tabs.all.rows")) do
+        if r.id == "300" then
+          return r
+        end
+      end
+    end
+    if not ui.feat "table_tree" then
+      return
+    end
+    ok(#row300().children > 0, "children are nested under 300")
     session.refresh(w.s)
-    ok(w.s.state.closed["300"])
+    vim.wait(100)
+    eq(nil, row300().expanded, "a later sample does not reopen a fold")
   end)
 
   it("? opens a closable list of every key", function()

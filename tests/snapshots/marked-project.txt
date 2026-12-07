@@ -1,12 +1,12 @@
 ╭─────────────────────────────────────────── nvim processes · 6 procs · 162M · 2 marked · 117M ────────────────────────────────────────────╮
 │ 1 All  2 This project  3 Orphans and stale  4 Marked                                                                                     │
 │──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│
-│      PID  Tree   PSS  Thr  CPU%  Age  Kind    Command                     │ 400                                                          │
-│  ●   400   68M   68M    1     …   1h  orphan  nvim --embed t.sh  /tmp     │  Loading…                                                    │
-│  ●   500   49M   49M    1     …   1m  stale   nvim --headless x.lua  /tmp…│                                                              │
-│   ▾  300   42M  2.9M    1     …   1m  this    nvim  /tmp                  │                                                              │
-│      301   39M   39M    1     …   1m  this      nvim --embed  /tmp        │                                                              │
-│      200  2.9M  2.9M    1     …   2h  ui      nvim a.lua  /tmp            │                                                              │
+│        PID  Tree   PSS  Thr  CPU%  Age  Kind    Command                   │ 400                                                          │
+│        400   68M   68M    1     …   1h  orphan  nvim --embed t.sh  /tmp   │  Loading…                                                    │
+│        500   49M   49M    1     …   1m  stale   nvim --headless x.lua  /t…│                                                              │
+│    ▾   300   42M  2.9M    1     …   1m  this    nvim  /tmp                │                                                              │
+│        301   39M   39M    1     …   1m  this    nvim --embed  /tmp        │                                                              │
+│        200  2.9M  2.9M    1     …   2h  ui      nvim a.lua  /tmp          │                                                              │
 │                                                                           │                                                              │
 │                                                                           │                                                              │
 │                                                                           │                                                              │
@@ -21,4 +21,4 @@
 │                                                                           │                                                              │
 │                                                                           │                                                              │
 │                                                                           │                                                              │
-╰──── j/k move  ⏎ select  / search  s sort  ␣ mark  a all  u clear  m mark by  x term  X kill tree  o attach  ? keys  1-4 tab  q close ────╯
+╰─ j/k move  ␣ mark  / search  s sort  l/h open/close  a all  u clear  m mark by  x term  X kill tree  o attach  ? keys  1-4 tab  q close ─╯
