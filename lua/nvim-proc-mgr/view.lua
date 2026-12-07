@@ -63,8 +63,9 @@ function M.display_path(path, home, max)
 end
 
 --- @param memory "pss"|"rss"|nil
-function M.columns(memory)
-  return {
+--- @param o { mark: boolean|nil }|nil `mark = false`: the core draws the mark and the fold glyph itself
+function M.columns(memory, o)
+  local cols = {
     { id = "mark", title = "", width = 2, sort = false },
     { id = "pid", title = "PID", align = "right" },
     { id = "tree", title = "Tree", align = "right" },
@@ -75,6 +76,10 @@ function M.columns(memory)
     { id = "kind", title = "Kind" },
     { id = "command", title = "Command" },
   }
+  if o and o.mark == false then
+    table.remove(cols, 1)
+  end
+  return cols
 end
 
 --- The text a `/` search or "matching the filter" sees for a process.
@@ -92,11 +97,16 @@ end
 --- Table rows for the rows `model.visible` returns.
 --- @param state NvimProcMgrState
 --- @param rows NvimProcMgrRow[]
---- @param o { home: string|nil, now_ms: number|nil, grace_ms: number|nil, cwd_width: integer|nil }
+--- Options for what the core now does (`features.table_cell_hl`, `table_tree`, `on_marks`):
+--- `o.cell_hl` colours the kind cell on its own, `o.tree` nests the rows (`o.is_new(id)` says a
+--- parent has not been sent before, so it starts open and a fold the user made is kept), and
+--- `o.marks = "core"` leaves the mark and the chevron to the core.
+--- @param o { home: string|nil, now_ms: number|nil, grace_ms: number|nil, cwd_width: integer|nil, cell_hl: boolean|nil, tree: boolean|nil, marks: string|nil, is_new: fun(id: string): boolean|nil }
 --- @return table[]
 function M.rows(state, rows, o)
   o = o or {}
   local out = {}
+  local stack = {} -- tree mode: the open ancestors, by depth
   for _, r in ipairs(rows) do
     local n, info = r.node, r.info
     local proc = n.proc
@@ -110,10 +120,10 @@ function M.rows(state, rows, o)
         and M.display_path(n.cwd, o.home, o.cwd_width or 36)
       or ""
     local kind = info and info.kind or ""
-    out[#out + 1] = {
+    local row = {
       id = n.id,
       cells = {
-        mark = marker .. chev,
+        mark = o.marks ~= "core" and (marker .. chev) or nil,
         pid = n.pid and tostring(n.pid) or "",
         tree = parse.size(n.tree),
         own = n.pid and (parse.size(n.own) .. (n.approx and "*" or "")) or "",
@@ -121,7 +131,7 @@ function M.rows(state, rows, o)
         cpu = n.pid and (n.cpu and ("%.1f"):format(n.cpu) or "…") or "",
         age = proc and M.age(proc.elapsed) or "",
         kind = lingering and "term ✗" or kind,
-        command = string.rep("  ", r.depth) .. cmd .. (cwd ~= "" and ("  " .. cwd) or ""),
+        command = (o.tree and "" or string.rep("  ", r.depth)) .. cmd .. (cwd ~= "" and ("  " .. cwd) or ""),
       },
       sort = {
         pid = n.pid or 0,
@@ -136,6 +146,27 @@ function M.rows(state, rows, o)
       hl = lingering and "warn" or (info and kind_mod.HL[info.kind]) or (n.pid == nil and "desc" or nil),
       kind = kind ~= "" and kind or nil,
     }
+    if o.cell_hl then
+      -- the kind cell has the kind's colour; the rest of the row only the warning or the heading dim
+      local kind_hl = lingering and "warn" or (info and kind_mod.HL[info.kind]) or nil
+      row.hl = lingering and "warn" or (n.pid == nil and "desc" or nil)
+      row.cell_hl = kind_hl and { kind = kind_hl } or nil
+    end
+    if o.tree then
+      local parent = r.depth > 0 and stack[r.depth] or nil
+      if r.has_children then
+        row.children = {}
+        row.expanded = (o.is_new and o.is_new(n.id)) or nil
+      end
+      stack[r.depth + 1] = row
+      if parent then
+        parent.children[#parent.children + 1] = row
+      else
+        out[#out + 1] = row
+      end
+    else
+      out[#out + 1] = row
+    end
   end
   return out
 end

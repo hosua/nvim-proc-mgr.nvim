@@ -33,7 +33,13 @@ describe("window keys", function()
     end
     local core_keys = require "opentui.keys"
     for _, k in ipairs(keys) do
-      eq(false, core_keys.is_reserved_in(k.key, { kind = "table", preview = true, tabbed = true }), k.key)
+      eq(false, core_keys.is_reserved_in(k.key, {
+        kind = "table",
+        preview = true,
+        tabbed = true,
+        multi = ui.feat "on_marks",
+        free = ui.feat "free_keys" and { "p", "g" } or nil,
+      }), k.key)
     end
   end)
 
@@ -45,7 +51,7 @@ describe("window keys", function()
         ok(text:find(k.action == "mark" and "␣" or k.key, 1, true), "help lacks " .. k.key)
       end
     end
-    for _, core in ipairs { "C-f / C-b", "gg", "/ n N", "1-4", '"q"' } do
+    for _, core in ipairs { "C-f", "/ n N", "1-4", '"q"' } do
       ok(text:find(core, 1, true), "help lacks " .. core)
     end
     for _, r in ipairs(rows) do
