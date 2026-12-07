@@ -23,6 +23,28 @@ M.ID = "nvim-proc-mgr"
 --- @field anchor string|nil where a `V` range started
 local W
 
+--- Does this copy of the core have `name`? (`ui.features`); false when the core is missing.
+--- @param name string
+--- @return boolean
+local function feat(name)
+  local ok, ui = pcall(require, "opentui.ui")
+  return ok and type(ui.features) == "table" and ui.features[name] == true or false
+end
+M.feat = feat
+
+--- The core's marks, tree rows and cell colours are used when it has them; else the plugin's own.
+local function core_marks()
+  return feat "on_marks" and feat "marks_read"
+end
+
+local function core_tree()
+  return feat "table_tree"
+end
+
+local function free_keys()
+  return feat "free_keys"
+end
+
 local HELP = {
   mark = "mark the row and move down",
   range = "start a range; V again marks every row between",
@@ -47,11 +69,13 @@ local EMPTY = {
 }
 
 --- The keys. A lower `priority` stays longer when the legend does not fit.
---- `p` (pane) and `s` (sort) belong to the core; pause is `P` and the cwd jump is `c` because
---- the core keeps `g` for gg.
+--- With `free_keys` the core hands `p` and `g` over: `p` pauses and `g` opens the cwd, as the spec
+--- says. Without it `p` (pane) and `g` (gg) stay the core's and the keys are `P` and `c`.
+--- `␣` is the core's too when it reports marks (`on_marks`); else it is ours.
 --- @return table[]
 function M.keys()
-  return {
+  local free = free_keys()
+  local keys = {
     { key = "<Space>", desc = "mark", action = "mark", priority = 1 },
     { key = "V", desc = "range", action = "range", priority = 4 },
     { key = "a", desc = "all", action = "all", priority = 3 },
@@ -60,13 +84,17 @@ function M.keys()
     { key = "x", desc = "term", action = "term", danger = true, confirm = false, priority = 1 },
     { key = "X", desc = "kill tree", action = "kill_tree", danger = true, confirm = false, priority = 1 },
     { key = "o", desc = "attach", action = "attach", priority = 3 },
-    { key = "c", desc = "cwd", action = "cwd", priority = 4 },
+    { key = free and "g" or "c", desc = "cwd", action = "cwd", priority = 4 },
     { key = "y", desc = "pid", action = "yank_pid", priority = 4 },
     { key = "Y", desc = "cmd", action = "yank_cmd", priority = 4 },
-    { key = "P", desc = "pause", action = "pause", priority = 3 },
+    { key = free and "p" or "P", desc = "pause", action = "pause", priority = 3 },
     { key = "r", desc = "refresh", action = "refresh", priority = 4 },
     { key = "?", desc = "keys", action = "help", priority = 2 },
   }
+  if core_marks() then
+    table.remove(keys, 1)
+  end
+  return keys
 end
 
 --- Every key of the window as { key, what }: the legend drops entries when the window is narrow,
@@ -75,12 +103,20 @@ end
 function M.help_rows()
   local rows = {
     { "j/k gg G C-d C-u", "move" },
-    { "⏎", "fold or unfold the process tree under the row" },
     { "/ n N", "search (jumps to a match; a, m and x do not follow it)" },
-    { "s", "sort: each column up, then down, then tree order" },
-    { "p", "show or hide the preview pane; C-f / C-b scroll it" },
+    { "s S", "sort: each column up, then down, then tree order; S reverses" },
     { "1-4 [ ]", "views" },
   }
+  if core_tree() then
+    rows[#rows + 1] = { "⇥ za l h zR zM", "fold the process tree under the row (open, close, all)" }
+  else
+    rows[#rows + 1] = { "⏎", "fold or unfold the process tree under the row" }
+  end
+  if core_marks() then
+    rows[#rows + 1] = { "␣", "mark the row (the editor you are in cannot be marked)" }
+  end
+  rows[#rows + 1] = free_keys() and { "C-f C-b", "scroll the preview pane" }
+    or { "p", "show or hide the preview pane; C-f / C-b scroll it" }
   for _, k in ipairs(M.keys()) do
     if k.action ~= "help" then
       rows[#rows + 1] = { k.key == "<Space>" and "␣" or k.key, HELP[k.action] or k.desc }
@@ -107,12 +143,48 @@ local function open_files(pid)
   return out
 end
 
+--- The table rows of one view, using what this core can do. Pure given its inputs, so a test
+--- draws the same rows the window sends.
+--- @param state NvimProcMgrState
+--- @param v string
+--- @param o { home: string|nil, now_ms: number|nil, grace_ms: number|nil, is_new: fun(id: string): boolean|nil }
+function M.rows(state, v, o)
+  local tree = core_tree() and v ~= "marked"
+  return view.rows(
+    state,
+    model.visible(state, v, { all_open = tree }),
+    vim.tbl_extend("force", o, {
+      cell_hl = feat "table_cell_hl",
+      tree = tree,
+      marks = core_marks() and "core" or nil,
+    })
+  )
+end
+
 local function rows_of(v)
-  return view.rows(W.s.state, model.visible(W.s.state, v), {
+  return M.rows(W.s.state, v, {
     home = vim.env.HOME,
     now_ms = session.now_ms(),
     grace_ms = config.get().term_grace_ms,
+    -- a parent starts open the first time the core sees it; a fold the user made is theirs after
+    is_new = function(id)
+      local key = v .. ":" .. id
+      if W.sent[key] then
+        return false
+      end
+      W.sent[key] = true
+      return true
+    end,
   })
+end
+
+--- The marked ids in the order the core shows them (by pid).
+local function mark_ids()
+  local ids = vim.tbl_keys(W.s.state.marks)
+  table.sort(ids, function(a, b)
+    return (tonumber(a) or 0) < (tonumber(b) or 0)
+  end)
+  return ids
 end
 
 --- Send fresh rows (and the title) to every tab; `cursor` moves the active tab's cursor.
@@ -128,7 +200,7 @@ local function push(cursor)
   W.handle:idle()
   local tabs = {}
   for _, v in ipairs(config.VIEWS) do
-    tabs[v] = { rows = rows_of(v) }
+    tabs[v] = { rows = rows_of(v), marks = core_marks() and mark_ids() or nil }
   end
   if cursor then
     tabs[W.view].cursor = cursor
@@ -258,6 +330,17 @@ local function node_of(ctx)
 end
 
 local ACTIONS = {}
+
+--- The user pressed `␣` in the core: its list of marks is a request. Rows that may not be marked
+--- are refused and the core is sent the list we kept.
+function ACTIONS.marks(ctx)
+  local state, refused, why = model.set_marks(W.s.state, ctx.marked or {})
+  W.s.state = state
+  if #refused > 0 then
+    notify.say(why or "Cannot mark that row", "warn")
+  end
+  push()
+end
 
 function ACTIONS.mark(ctx)
   if not ctx.row then
@@ -418,9 +501,14 @@ function M.build_spec(opts)
       id = v,
       title = view.TITLES[v],
       spec = {
-        columns = view.columns(cfg.memory),
+        columns = view.columns(cfg.memory, { mark = not core_marks() }),
         rows = opts.rows and opts.rows[v] or "loading",
         search = true,
+        multi = core_marks() or nil,
+        on_marks = core_marks() and function(marked, ctx)
+          dispatch("marks", { marked = marked, row = ctx and ctx.row, tab = ctx and ctx.tab })
+        end or nil,
+        free_keys = free_keys() and { "p", "g" } or nil,
         empty = EMPTY[v],
         keys = keys,
         preview = {
@@ -428,11 +516,11 @@ function M.build_spec(opts)
           size = cfg.preview.size,
           on_preview = on_preview,
         },
-        on_select = function(row, ctx)
+        on_select = not core_tree() and function(row, ctx)
           if row then
             dispatch("fold_toggle", ctx)
           end
-        end,
+        end or nil,
         on_action = dispatch,
       },
     }
@@ -516,7 +604,7 @@ function M.open(active)
   end
   local project = vim.fn.getcwd()
   local s = session.new(project)
-  W = { s = s, view = active, hold = false }
+  W = { s = s, view = active, hold = false, sent = {} }
   s.on_change = function()
     push()
   end

@@ -1,9 +1,9 @@
 ╭──────────────────────────────────────────────────── nvim processes · 6 procs · 162M ─────────────────────────────────────────────────────╮
 │ 1 All  2 This project  3 Orphans and stale  4 Marked                                                                                     │
 │──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│
-│      PID  Tree  PSS  Thr  CPU%  Age  Kind    Command                      │ 400                                                          │
-│      400   68M  68M    1     …   1h  orphan  nvim --embed t.sh  /tmp      │  Loading…                                                    │
-│      500   49M  49M    1     …   1m  stale   nvim --headless x.lua  /tmp/…│                                                              │
+│    PID  Tree  PSS  Thr  CPU%  Age  Kind    Command                        │ 400                                                          │
+│    400   68M  68M    1     …   1h  orphan  nvim --embed t.sh  /tmp        │  Loading…                                                    │
+│    500   49M  49M    1     …   1m  stale   nvim --headless x.lua  /tmp/go…│                                                              │
 │                                                                           │                                                              │
 │                                                                           │                                                              │
 │                                                                           │                                                              │
@@ -21,4 +21,4 @@
 │                                                                           │                                                              │
 │                                                                           │                                                              │
 │                                                                           │                                                              │
-╰──── j/k move  ⏎ select  / search  s sort  ␣ mark  a all  u clear  m mark by  x term  X kill tree  o attach  ? keys  1-4 tab  q close ────╯
+╰──── j/k move  ␣ mark  / search  s sort  a all  u clear  m mark by  x term  X kill tree  o attach  p pause  ? keys  1-4 tab  q close ─────╯

@@ -88,13 +88,14 @@ The legend at the bottom of the window lists what fits and drops the rest by pri
 | `x` | SIGTERM, to the marks or the row under the cursor |
 | `X` | SIGKILL to the whole tree (children first) |
 | `o` | attach: a new tab running `nvim --server <socket> --remote-ui` (needs an RPC socket) |
-| `c` | open the process's working directory in a new tab |
+| `g` | open the process's working directory in a new tab (`c` on a core without `free_keys`) |
 | `y` / `Y` | yank the pid / the command line |
 | `?` | every key, including the ones the legend had no room for |
-| `s` | sort: cycles every column ascending and descending, then back to tree order |
+| `s` `S` | sort: cycles every column ascending and descending, then back to tree order; `S` reverses |
+| `⇥` `za` `l` `h` `zR` `zM` | fold the process tree: the core's tree table (`⏎` folds on an older core) |
 | `/` `n` `N` | search by pid, kind, command or directory; it jumps to a match (the core does not filter) |
-| `p` | show or hide the preview pane; `C-f` `C-b` scroll it (the core's keys: its legend does not list them, `?` does) |
-| `P` | pause the refresh, so rows stop moving while you select |
+| `p` | pause the refresh, so rows stop moving while you select (`P` on a core without `free_keys`, where `p` toggles the preview pane) |
+| `C-f` `C-b` | scroll the preview pane (the core's keys: its legend does not list them, `?` does) |
 | `r` | refresh now |
 | `1`-`4`, `[` `]` | views |
 | `q` | close |

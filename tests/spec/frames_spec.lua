@@ -1,6 +1,7 @@
 -- Frame snapshots: the window drawn headless by the core's host for no processes, one, many,
 -- marks and the confirm with its warnings. A change to a snapshot is a change to what the user
 -- sees: review it, then `UPDATE_SNAPSHOTS=1 make test`.
+local ui = require "nvim-proc-mgr.ui"
 local frames = require "frames"
 
 if not frames.binary() then
@@ -65,7 +66,7 @@ describe("frames", function()
     for _, e in ipairs(effects.effects) do
       actions[#actions + 1] = e.event and e.event.action
     end
-    for _, want in ipairs { "mark", "term", "kill_tree", "markby" } do
+    for _, want in ipairs { ui.feat "on_marks" and "marks" or "mark", "term", "kill_tree", "markby" } do
       ok(vim.tbl_contains(actions, want), want .. " in " .. vim.inspect(actions))
     end
   end)

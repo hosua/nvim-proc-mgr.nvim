@@ -1,8 +1,8 @@
 ╭──────────────────────────────────────────────────── nvim processes · 1 procs · 2.9M ─────────────────────────────────────────────────────╮
 │ 1 All  2 This project  3 Orphans and stale  4 Marked                                                                                     │
 │──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────│
-│      PID  Tree   PSS  Thr  CPU%  Age  Kind  Command                       │ 200                                                          │
-│      200  2.9M  2.9M    1     …   2h  ui    nvim a.lua  /tmp              │  Loading…                                                    │
+│    PID  Tree   PSS  Thr  CPU%  Age  Kind  Command                         │ 200                                                          │
+│    200  2.9M  2.9M    1     …   2h  ui    nvim a.lua  /tmp                │  Loading…                                                    │
 │                                                                           │                                                              │
 │                                                                           │                                                              │
 │                                                                           │                                                              │
@@ -21,4 +21,4 @@
 │                                                                           │                                                              │
 │                                                                           │                                                              │
 │                                                                           │                                                              │
-╰──── j/k move  ⏎ select  / search  s sort  ␣ mark  a all  u clear  m mark by  x term  X kill tree  o attach  ? keys  1-4 tab  q close ────╯
+╰──── j/k move  ␣ mark  / search  s sort  a all  u clear  m mark by  x term  X kill tree  o attach  p pause  ? keys  1-4 tab  q close ─────╯

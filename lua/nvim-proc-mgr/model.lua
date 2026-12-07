@@ -136,8 +136,10 @@ end
 --- The rows of one view, in tree order (biggest tree first among siblings).
 --- @param state NvimProcMgrState
 --- @param view "all"|"project"|"orphans"|"marked"
+--- @param opts { all_open: boolean|nil }|nil `all_open`: ignore our folds (the core folds a tree table)
 --- @return NvimProcMgrRow[]
-function M.visible(state, view)
+function M.visible(state, view, opts)
+  local all_open = opts and opts.all_open
   local rows = {}
   if not state.forest then
     return rows
@@ -182,7 +184,7 @@ function M.visible(state, view)
     table.sort(list, sorter)
     for _, n in ipairs(list) do
       local has = #n.children > 0
-      local open = has and not state.closed[n.id]
+      local open = has and (all_open or not state.closed[n.id])
       rows[#rows + 1] = { node = n, info = state.info[n.id], depth = depth, has_children = has, expanded = open }
       if open then
         walk(n.children, depth + 1)
@@ -261,6 +263,36 @@ function M.mark_range(state, view, from_id, to_id)
     end
   end
   return s, n
+end
+
+--- The core's marks (`on_marks`) become ours: only a row that may be marked stays marked, a mark
+--- that is already ours keeps the start time it was made for, and a row the core no longer lists
+--- is unmarked. Safety stays here: the core only reports what the user pressed.
+--- @param ids string[]
+--- @return NvimProcMgrState state, string[] refused the ids that cannot be marked, string|nil why the first
+function M.set_marks(state, ids)
+  local s = copy(state)
+  local keep, refused, why1 = {}, {}, nil
+  for _, id in ipairs(ids) do
+    if state.marks[id] then
+      keep[id] = true
+    else
+      local ok, why = M.markable(state, id)
+      if ok then
+        put_mark(s, state, id)
+        keep[id] = true
+      else
+        refused[#refused + 1] = id
+        why1 = why1 or why
+      end
+    end
+  end
+  for id in pairs(vim.deepcopy(s.marks)) do
+    if not keep[id] then
+      drop_mark(s, id)
+    end
+  end
+  return s, refused, why1
 end
 
 --- Mark everything markable in a view.
