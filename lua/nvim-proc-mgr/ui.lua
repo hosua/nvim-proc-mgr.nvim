@@ -187,9 +187,34 @@ local function mark_ids()
   return ids
 end
 
---- Send fresh rows (and the title) to every tab; `cursor` moves the active tab's cursor.
+--- A short digest of what one tab would show, to tell whether it changed since the last send.
+--- @return string|nil nil when it cannot be told (then the tab is sent)
+local function digest(tab)
+  local ok, text = pcall(vim.json.encode, tab)
+  return ok and vim.fn.sha256(text) or nil
+end
+
+--- Keep only the `sent` keys (the parents the core has seen open) of processes still listed.
+local function prune_sent()
+  local live = {}
+  for _, v in ipairs(config.VIEWS) do
+    for id in pairs(W.s.state.forest and W.s.state.forest.by_id or {}) do
+      live[v .. ":" .. id] = true
+    end
+  end
+  for key in pairs(W.sent) do
+    if not live[key] then
+      W.sent[key] = nil
+    end
+  end
+end
+
+--- Send fresh rows (and the title) to the tabs that changed; `cursor` moves the active tab's cursor.
+--- A tab whose rows are the same as the last time is not sent again: the window repaints and the
+--- host keeps a copy of every row sent, so a refresh that changed nothing costs nothing.
 --- @param cursor string|nil
-local function push(cursor)
+--- @param force boolean|nil send every tab even when unchanged
+local function push(cursor, force)
   if not (W and W.handle:is_open()) then
     return
   end
@@ -198,14 +223,28 @@ local function push(cursor)
     return W.handle:busy(tostring(state.error))
   end
   W.handle:idle()
+  if state.forest then
+    prune_sent()
+  end
   local tabs = {}
   for _, v in ipairs(config.VIEWS) do
-    tabs[v] = { rows = rows_of(v), marks = core_marks() and mark_ids() or nil }
+    local tab = { rows = rows_of(v), marks = core_marks() and mark_ids() or nil }
+    local d = digest(tab)
+    if force or not d or W.digest[v] ~= d then
+      W.digest[v] = d
+      tabs[v] = tab
+    end
   end
   if cursor then
+    tabs[W.view] = tabs[W.view] or {}
     tabs[W.view].cursor = cursor
   end
-  W.handle:update { title = view.title(model.counts(state), W.s.paused), tabs = tabs }
+  local title = view.title(model.counts(state), W.s.paused)
+  if next(tabs) == nil and title == W.title then
+    return
+  end
+  W.title = title
+  W.handle:update { title = title, tabs = tabs }
 end
 
 local function set_state(state, cursor)
@@ -241,8 +280,9 @@ local function on_preview(row, cb)
     return cb(preview.lines(node, info, base))
   end
   base.socket = sock
-  peek.run(sock, { timeout_ms = config.get().peek_timeout_ms }, function(p, err)
+  peek.look(sock, { timeout_ms = config.get().peek_timeout_ms }, function(p, err)
     base.peek, base.peek_err = p, err
+    base.loading = err == peek.SUPERSEDED or nil
     cb(preview.lines(node, info, base))
   end)
 end
@@ -422,6 +462,7 @@ function ACTIONS.pause()
 end
 
 function ACTIONS.refresh()
+  W.digest = {} -- `r` repaints every tab, whatever the last send was
   session.refresh(W.s)
 end
 
@@ -566,6 +607,7 @@ function M.stop()
     return
   end
   W.s.alive = false
+  peek.cancel_all()
   if W.timer then
     W.timer:stop()
     W.timer:close()
@@ -604,7 +646,7 @@ function M.open(active)
   end
   local project = vim.fn.getcwd()
   local s = session.new(project)
-  W = { s = s, view = active, hold = false, sent = {} }
+  W = { s = s, view = active, hold = false, sent = {}, digest = {} }
   s.on_change = function()
     push()
   end
