@@ -195,6 +195,12 @@ describe("window refresh and close", function()
     ok(row_ops() - before < 4, "not every tab again: " .. (row_ops() - before))
   end)
 
+  it("the session keeps the clock and tick counts of the last sample, not its records", function()
+    ok(w.s.prev ~= nil)
+    eq(nil, w.s.prev.records)
+    ok(w.s.prev.stat ~= nil)
+  end)
+
   it("the rows the core saw open are forgotten with their process", function()
     for _, p in ipairs(list) do
       if p.pid == 99001 then
