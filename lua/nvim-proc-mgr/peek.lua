@@ -99,6 +99,120 @@ function M.run(address, opts, cb)
   return handle
 end
 
+--- Every `nvim -l` child costs a whole nvim (tens of MB), and the preview asks for one on every row
+--- the cursor passes. `look` is `run` with a budget: one child at a time, the newest request waits
+--- (an older waiting one is dropped), an answer is reused for a few seconds, and two requests for
+--- the same address share one child. `cancel_all` ends them all when the window closes.
+M.SUPERSEDED = "superseded"
+M.MAX_RUNNING = 1
+M.CACHE_MS = 3000
+M.CACHE_MAX = 16
+
+local running = {} -- address -> { handle, waiters }
+local running_n = 0
+local waiting -- { address, opts, cb } or nil
+local cache = {} -- address -> { at = ms, peek = peek }
+local epoch = 0 -- bumped by cancel_all so a late answer of a cancelled child is ignored
+
+local function now_ms()
+  return vim.uv.hrtime() / 1e6
+end
+
+local function cache_put(address, peek, err)
+  local n, oldest, oldest_at = 0, nil, math.huge
+  for a, e in pairs(cache) do
+    n = n + 1
+    if e.at < oldest_at then
+      oldest, oldest_at = a, e.at
+    end
+  end
+  if n >= M.CACHE_MAX and oldest then
+    cache[oldest] = nil
+  end
+  cache[address] = { at = now_ms(), peek = peek, err = err }
+end
+
+local pump
+
+local function start(address, opts, cb)
+  local mine = epoch
+  local entry = { waiters = { cb } }
+  running[address] = entry
+  running_n = running_n + 1
+  entry.handle = M.run(address, opts, function(peek, err)
+    if mine ~= epoch then
+      return
+    end
+    running[address] = nil
+    running_n = running_n - 1
+    cache_put(address, peek, err)
+    for _, w in ipairs(entry.waiters) do
+      w(peek, err)
+    end
+    pump()
+  end)
+end
+
+pump = function()
+  if waiting and running_n < M.MAX_RUNNING then
+    local w = waiting
+    waiting = nil
+    start(w.address, w.opts, w.cb)
+  end
+end
+
+--- @param address string
+--- @param opts { timeout_ms: integer, nvim: string|nil, script: string|nil }
+--- @param cb fun(peek: NvimProcMgrPeek|nil, err: string|nil)
+function M.look(address, opts, cb)
+  local hit = cache[address]
+  if hit and now_ms() - hit.at < M.CACHE_MS then
+    return vim.schedule(function()
+      cb(hit.peek, hit.err)
+    end)
+  end
+  local live = running[address]
+  if live then
+    live.waiters[#live.waiters + 1] = cb
+    return
+  end
+  if waiting and waiting.address == address then
+    local old = waiting.cb
+    waiting.cb = function(...)
+      old(...)
+      cb(...)
+    end
+    return
+  end
+  if running_n < M.MAX_RUNNING then
+    return start(address, opts, cb)
+  end
+  if waiting then
+    local dropped = waiting.cb
+    vim.schedule(function()
+      dropped(nil, M.SUPERSEDED)
+    end)
+  end
+  waiting = { address = address, opts = opts, cb = cb }
+end
+
+--- Kill every child, forget what waits and what was cached. Callbacks of killed children do not run.
+function M.cancel_all()
+  epoch = epoch + 1
+  for _, entry in pairs(running) do
+    if entry.handle then
+      pcall(entry.handle.kill, entry.handle, 9)
+    end
+  end
+  running, running_n, waiting, cache = {}, 0, nil, {}
+end
+
+--- For tests: how many children run and wait.
+--- @return integer running, integer waiting
+function M.load()
+  return running_n, waiting and 1 or 0
+end
+
 --- Look inside several at once, each with its own child. `cb` gets pid -> peek for the ones that
 --- answered.
 --- @param targets { pid: integer, address: string }[]
