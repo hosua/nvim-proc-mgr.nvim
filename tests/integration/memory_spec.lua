@@ -242,13 +242,22 @@ end)
 describe("the refresh timer", function()
   local real_collector = session.collector
   local calls = 0
+  -- count the samples of this window's session only: another spec's kill flow may still refresh its own
+  local mine
+  local real_refresh = session.refresh
+  session.refresh = function(sess, cb)
+    if sess == mine and sess.alive and not sess.busy then
+      calls = calls + 1
+    end
+    return real_refresh(sess, cb)
+  end
   session.collector = function(opts, cb)
-    calls = calls + 1
     cb(fx.collect(fx.scenarios(), { memory = opts.memory }))
   end
   local rec = rig.rig()
   require("nvim-proc-mgr").setup { refresh_ms = 50 }
   ui.open "all"
+  mine = ui._window().s
   rig.hello(rec)
 
   it("runs while the window is open", function()
@@ -282,5 +291,6 @@ describe("the refresh timer", function()
 
   rec.done()
   session.collector = real_collector
+  session.refresh = real_refresh
   require("nvim-proc-mgr").setup { refresh_ms = 0 }
 end)
