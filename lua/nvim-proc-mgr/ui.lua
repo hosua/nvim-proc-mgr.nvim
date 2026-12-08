@@ -318,6 +318,7 @@ local function mark_by(ctx)
     )
   end
   require("opentui.ui").list {
+    parent = true,
     id = M.ID .. ".markby",
     title = "Mark by…",
     esc = "close",
@@ -329,6 +330,7 @@ local function mark_by(ctx)
       if row.id == "older" then
         vim.schedule(function()
           require("opentui.ui").input {
+            parent = true,
             title = "Older than",
             prompt = "2d  6h  90m",
             default = "1d",
@@ -426,6 +428,7 @@ function ACTIONS.help()
     rows[i] = { id = tostring(i), lhs = r[1], label = r[2] }
   end
   require("opentui.ui").list {
+    parent = true,
     id = M.ID .. ".keys",
     title = "nvim processes: keys",
     esc = "close",
