@@ -108,7 +108,9 @@ and command line. If its RPC socket can be found (`--listen`, or
 `$XDG_RUNTIME_DIR/nvim.<user>/*/nvim.<pid>.*`) it adds a read-only peek: mode, current buffer
 and line, listed and modified buffers, UIs attached, jobs and terminals, the last messages. Each
 peek is its own short-lived `nvim -l` child with a timeout, so a stuck target cannot stall this
-editor. Without a socket it lists open files and children from `/proc`. The bottom says what `x`
+editor. Only one peek runs at a time (each child is a whole nvim): moving quickly shows "looking…"
+for the rows passed, an answer is reused for 3 seconds, and closing the window kills a running
+peek. Without a socket it lists open files and children from `/proc`. The bottom says what `x`
 and `X` would do right now.
 
 ### Killing
