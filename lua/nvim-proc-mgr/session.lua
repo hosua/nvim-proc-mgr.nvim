@@ -54,7 +54,8 @@ function M.apply(s, sample, err)
     s.state = model.set_sample(s.state, nil, nil, err)
   else
     local forest = tree.build(sample, tree_opts(s.prev))
-    s.prev = sample
+    -- CPU% needs only the clock and the tick counts of the sample before, not its ~1000 records
+    s.prev = { t = sample.t, stat = sample.stat }
     s.state = model.set_sample(s.state, forest, kind.annotate(forest, kind_ctx()))
   end
   if s.on_change then
