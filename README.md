@@ -6,6 +6,11 @@ you decide, then kill one or many. It was session-mgr's Processes tab and has ou
 One window on the [OpenTUI core](https://github.com/hosua/opentui.nvim): four views as tabs, a
 process table with a preview pane beside it.
 
+The dialogs that open over it (the kill confirm, `m` Mark by… with its Older than input, and the
+`?` key list) are stacked windows: the core draws them inside the table's own `opentui-nvim`
+process instead of starting a second one (about 100M each). On a core without `parent` they open
+as windows of their own, as before.
+
 ## Install
 
 Private repo: lazy.nvim loads the local checkout, and only clones from GitHub (which needs
