@@ -93,6 +93,7 @@ function M.run(s, mode, cursor_id, hold)
       return hold(false)
     end
     require("opentui.ui").confirm {
+      parent = true,
       title = ("Send %s?"):format(sig),
       danger = true,
       lines = view.kill_lines(plan, mode, { home = vim.env.HOME, peeks = peeks, info = s.state.info }),
